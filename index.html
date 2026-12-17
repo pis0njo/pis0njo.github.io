@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>EmulatorJS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Standalone EmulatorJS ROM runner for GitHub Pages">
+    <style>
+        body, html {
+            height: 100%;
+            background-color: #000;
+            color: #fff;
+            margin: 0;
+            overflow: hidden;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body, #box, #top {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+
+        #top {
+            margin: 1rem;
+            text-align: center;
+        }
+
+        #top h1 {
+            margin: 0 0 0.5rem 0;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+        }
+
+        #top p {
+            margin: 0;
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        #box {
+            color: #aaa;
+            height: 18em;
+            width: 28em;
+            max-width: 90%;
+            max-height: 70%;
+            background-color: #1a1a1a;
+            border-radius: 12px;
+            border: 2px solid #333;
+            position: relative;
+            flex-direction: column;
+            transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+            overflow: hidden;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 600;
+            font-size: 1.1rem;
+            margin: 1rem;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        #box:hover,
+        #box[drag] {
+            border-color: #3b82f6;
+            color: #e5e7eb;
+            background-color: #111;
+        }
+
+        #input {
+            cursor: pointer;
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+        }
+
+        #display {
+            width: 100%;
+            height: 100%;
+        }
+
+        select, button {
+            padding: 0.65em 0.8em;
+            margin: 0.4em;
+            width: 16em;
+            max-width: 90%;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 600;
+            font-size: 0.95rem;
+            background-color: #222;
+            color: #ccc;
+            border-radius: 8px;
+            border: 1px solid #444;
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+        }
+
+        select:hover, button:hover {
+            background-color: #333;
+            color: #fff;
+            border-color: #555;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .hint {
+            margin-top: 1.5rem;
+            color: #666;
+            font-size: 0.8rem;
+            text-align: center;
+            max-width: 28em;
+            line-height: 1.4;
+        }
+
+        .hint code {
+            background: #1a1a1a;
+            padding: 0.15em 0.4em;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div id="top">
+        <h1>EmulatorJS</h1>
+        <p>Drop a ROM to play</p>
+    </div>
+
+    <div id="box">
+        <input type="file" id="input" accept=".nes,.smc,.sfc,.gba,.gb,.gbc,.n64,.z64,.nds,.md,.gen,.sms,.gg,.pce,.ngp,.ngc,.ws,.wsc,.col,.cv,.d64,.fds,.unf,.unif,.v64">
+        Drag ROM file or click here
+    </div>
+
+    <p class="hint">
+        Supports NES, SNES, GBA, GB/GBC, N64, NDS, Genesis, and more.<br>
+        Uses the official EmulatorJS CDN — no local cores needed.
+    </p>
+
+    <script>
+        // Toggle debug / threads via URL params:
+        // ?debug=1   → enable EmulatorJS debug logging
+        // ?threads=1 → enable SharedArrayBuffer threads (needs special headers)
+        let enableDebug = false;
+        let enableThreads = false;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get("debug") === "1") {
+            enableDebug = true;
+            console.log("[EmulatorJS] Debug enabled");
+        }
+        if (urlParams.get("threads") === "1") {
+            if (window.SharedArrayBuffer) {
+                enableThreads = true;
+                console.log("[EmulatorJS] Threads enabled");
+            } else {
+                console.warn(
+                    "[EmulatorJS] Threads requested but SharedArrayBuffer is unavailable. " +
+                    "You need Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy headers."
+                );
+            }
+        }
+
+        const input = document.getElementById("input");
+        const box = document.getElementById("box");
+
+        // Extension → core mapping (same logic as the official demo / gaming-escape)
+        async function detectCore(ext) {
+            ext = (ext || "").toLowerCase();
+
+            if (["fds", "nes", "unif", "unf"].includes(ext)) return "nes";
+            if (["smc", "fig", "sfc", "gd3", "gd7", "dx2", "bsx", "swc"].includes(ext)) return "snes";
+            if (["z64", "n64", "v64"].includes(ext)) return "n64";
+            if (["pce"].includes(ext)) return "pce";
+            if (["ngp", "ngc"].includes(ext)) return "ngp";
+            if (["ws", "wsc"].includes(ext)) return "ws";
+            if (["col", "cv"].includes(ext)) return "coleco";
+            if (["d64"].includes(ext)) return "vice_x64sc";
+            if (["nds"].includes(ext)) return "nds";
+            if (["gba"].includes(ext)) return "gba";
+            if (["gb", "gbc"].includes(ext)) return "gb";
+            if (["md", "gen", "smd"].includes(ext)) return "segaMD";
+            if (["sms"].includes(ext)) return "segaMS";
+            if (["gg"].includes(ext)) return "segaGG";
+
+            // Fallback: let the user pick the core
+            return new Promise((resolve) => {
+                const coreValues = {
+                    "Nintendo 64": "n64",
+                    "Nintendo Game Boy": "gb",
+                    "Nintendo Game Boy Color": "gb",
+                    "Nintendo Game Boy Advance": "gba",
+                    "Nintendo DS": "nds",
+                    "Nintendo Entertainment System": "nes",
+                    "Super Nintendo": "snes",
+                    "PlayStation": "psx",
+                    "Virtual Boy": "vb",
+                    "Sega Mega Drive / Genesis": "segaMD",
+                    "Sega Master System": "segaMS",
+                    "Sega Game Gear": "segaGG",
+                    "Sega CD": "segaCD",
+                    "Sega 32X": "sega32x",
+                    "Atari Lynx": "lynx",
+                    "Atari 2600": "atari2600",
+                    "Atari 7800": "atari7800",
+                    "Atari Jaguar": "jaguar",
+                    "Neo Geo Pocket": "ngp",
+                    "WonderSwan": "ws",
+                    "ColecoVision": "coleco",
+                    "PC Engine / TurboGrafx-16": "pce",
+                    "Commodore 64": "vice_x64sc",
+                    "Commodore VIC-20": "vice_xvic",
+                    "Commodore Plus/4": "vice_xplus4",
+                    "Commodore PET": "vice_xpet",
+                    "Arcade (FBNeo)": "fbneo",
+                    "Arcade (MAME 2003)": "mame2003"
+                };
+
+                const cores = Object.keys(coreValues).sort().reduce((obj, key) => {
+                    obj[key] = coreValues[key];
+                    return obj;
+                }, {});
+
+                const select = document.createElement("select");
+                for (const name in cores) {
+                    const option = document.createElement("option");
+                    option.value = cores[name];
+                    option.textContent = name;
+                    select.appendChild(option);
+                }
+
+                const button = document.createElement("button");
+                button.textContent = "Load game";
+                button.onclick = () => resolve(select.value);
+
+                box.innerHTML = "";
+                box.appendChild(select);
+                box.appendChild(button);
+            });
+        }
+
+        input.onchange = async () => {
+            const file = input.files[0];
+            if (!file) return;
+
+            const parts = file.name.split(".");
+            const ext = parts.pop();
+            const gameName = parts.join(".") || file.name;
+
+            const core = await detectCore(ext);
+
+            // Build the player container
+            const display = document.createElement("div");
+            display.id = "display";
+            const gameDiv = document.createElement("div");
+            gameDiv.id = "game";
+            display.appendChild(gameDiv);
+
+            // Clean up UI
+            document.getElementById("top")?.remove();
+            document.querySelector(".hint")?.remove();
+            box.remove();
+            document.body.appendChild(display);
+
+            // EmulatorJS configuration (CDN version)
+            window.EJS_player = "#game";
+            window.EJS_gameName = gameName;
+            window.EJS_biosUrl = "";               // add a BIOS URL here if the core needs one
+            window.EJS_gameUrl = file;             // File object works directly
+            window.EJS_core = core;
+            window.EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
+            window.EJS_startOnLoaded = true;
+            window.EJS_DEBUG_XX = enableDebug;
+            window.EJS_disableDatabases = true;    // avoids IndexedDB issues on some hosts
+            window.EJS_threads = enableThreads;
+
+            // Optional: quiet the exit prompt
+            window.EJS_askBeforeExit = false;
+
+            const script = document.createElement("script");
+            script.src = "https://cdn.emulatorjs.org/stable/data/loader.js";
+            document.body.appendChild(script);
+        };
+
+        // Drag & drop visual feedback
+        box.ondragover = (e) => {
+            e.preventDefault();
+            box.setAttribute("drag", true);
+        };
+        box.ondragleave = () => box.removeAttribute("drag");
+        box.ondrop = (e) => {
+            e.preventDefault();
+            box.removeAttribute("drag");
+            if (e.dataTransfer.files.length) {
+                input.files = e.dataTransfer.files;
+                input.dispatchEvent(new Event("change"));
+            }
+        };
+    </script>
+</body>
+</html>
