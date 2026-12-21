@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TCT Visual Editor – Campaign Trail Showcase</title>
+  <meta name="description" content="Visual drag-and-drop editor for Campaign Trail Showcase mods (intro, questions, endings)" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>TCT <span>Visual Editor</span></h1>
+    <div class="topbar-actions">
+      <button class="btn" id="btn-download">Download Export</button>
+      <button class="btn btn-primary" id="btn-copy-code2">Copy Code 2</button>
+    </div>
+  </header>
+
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <h3>Sections</h3>
+      <button class="nav-btn active" data-view="intro">Intro / Scenario</button>
+      <button class="nav-btn" data-view="questions">Questions</button>
+      <button class="nav-btn" data-view="endings">Endings</button>
+      <button class="nav-btn" data-view="export">Export</button>
+
+      <h3 style="margin-top:1.5rem">Help</h3>
+      <p style="font-size:0.78rem;color:var(--muted);padding:0 0.5rem;line-height:1.4">
+        Drag questions to reorder them.<br>
+        Select a question to edit answers.<br>
+        Export gives simplified Code 1 + Code 2 you can paste into CTS.
+      </p>
+    </aside>
+
+    <!-- Main workspace -->
+    <main class="workspace">
+
+      <!-- INTRO -->
+      <section id="view-intro" class="panel">
+        <h2>Intro & Scenario</h2>
+        <p class="panel-desc">Basic info shown before the game starts (Code 1 territory).</p>
+
+        <div class="row">
+          <div>
+            <label>Scenario name</label>
+            <input type="text" id="sc-name" />
+          </div>
+          <div>
+            <label>Year</label>
+            <input type="text" id="sc-year" />
+          </div>
+        </div>
+
+        <label>Credits</label>
+        <input type="text" id="sc-credits" />
+
+        <label>Intro / summary text</label>
+        <textarea id="sc-intro" rows="5"></textarea>
+
+        <label>Question count (global)</label>
+        <input type="number" id="sc-qcount" min="1" max="60" />
+
+        <button class="btn btn-primary" id="btn-save-intro" style="margin-top:0.5rem">Save Scenario Settings</button>
+      </section>
+
+      <!-- QUESTIONS -->
+      <section id="view-questions" class="panel hidden">
+        <h2>
+          Questions
+          <button class="btn btn-primary btn-sm" id="btn-add-question">+ Add Question</button>
+        </h2>
+        <p class="panel-desc">
+          Drag cards to change order. Click a card (or Edit) to open it in the inspector on the right.
+        </p>
+        <div class="question-list" id="question-list"></div>
+      </section>
+
+      <!-- ENDINGS -->
+      <section id="view-endings" class="panel hidden">
+        <h2>
+          Endings
+          <button class="btn btn-primary btn-sm" id="btn-add-ending">+ Add Ending</button>
+        </h2>
+        <p class="panel-desc">
+          Simple ending texts. You will still need to wire win/lose logic and custom ending code yourself for full CTS mods.
+        </p>
+        <div id="ending-list"></div>
+      </section>
+
+      <!-- EXPORT -->
+      <section id="view-export" class="panel hidden">
+        <h2>Export</h2>
+        <p class="panel-desc">
+          Simplified Code 1 and Code 2. This is a starting point — real CTS mods need more fields
+          (candidate data, state multipliers, answer effects, advisor feedback, etc.).
+        </p>
+
+        <div class="tabs">
+          <button class="tab active" onclick="document.getElementById('export-code1').classList.remove('hidden');document.getElementById('export-code2').classList.add('hidden');this.classList.add('active');this.nextElementSibling.classList.remove('active')">Code 1</button>
+          <button class="tab" onclick="document.getElementById('export-code2').classList.remove('hidden');document.getElementById('export-code1').classList.add('hidden');this.classList.add('active');this.previousElementSibling.classList.remove('active')">Code 2</button>
+        </div>
+
+        <pre class="code-area" id="export-code1"></pre>
+        <pre class="code-area hidden" id="export-code2"></pre>
+
+        <div style="margin-top:0.75rem;display:flex;gap:0.5rem;flex-wrap:wrap">
+          <button class="btn" id="btn-copy-code1">Copy Code 1</button>
+          <button class="btn btn-primary" onclick="document.getElementById('btn-copy-code2').click()">Copy Code 2</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Inspector -->
+    <aside class="inspector">
+      <h3>Inspector</h3>
+      <div id="inspector-body">
+        <div class="empty">Select a question to edit.</div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/editor.js"></script>
+</body>
+</html>
